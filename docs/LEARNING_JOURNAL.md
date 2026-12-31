@@ -409,3 +409,32 @@ Inventory writers can enter a physical count and reason from an existing balance
 **Verification:** 16 unit and 73 PostgreSQL integration tests, 66 frontend tests, six Edge workflows, frontend lint/build, and local documentation checks passed. The browser test recorded a count of 22 from 25 and returned to Inventory to confirm the balance. See [browser evidence](evidence/TRD-20/README.md).
 
 **2026-11-21 update:** PR [#8](https://github.com/minuraDinupriya/tradesphere/pull/8) is merged (`f21ffe5`). GitHub Actions run [43661993468](https://github.com/minuraDinupriya/tradesphere/actions/runs/43661993468) completed successfully on documentation commit `4375bcc`. Later scope and evidence notes are a documentation-only follow-up; no additional feature tests were run.
+
+## 2026-12-31 — Behavior-preserving architecture refactoring (no Jira ticket)
+
+Branch `refactor/tradesphere-architecture`, branched from `main` (`8f2724e`). No Jira key is assigned; work remains uncommitted locally pending developer review. No API contracts, database schemas, business rules, or visual designs changed.
+
+**What We Refactored:**
+- **Backend:** extracted shared `PageResult<T>` (`api`), `SpaRoutes` (`api`, reused by `SecurityConfiguration` and `DemoPageController`), and `SqlSearch` (`persistence`, removing five copies of LIKE-wildcard escaping). Moved raw reservation SQL from `InventoryOrderAccess` into `OrderReservationRepository`, replaced `DashboardService`'s untyped `Map<String, Object>` counts with a typed `Counts` record and `DashboardRepository`, batched `OrderRepository.insertItems`, reused `SellingPriceAmount.PRICE_PATTERN` and `StockReceiptRequest.MAX_QUANTITY`, made `OrganizationUser.getAuthorities()` immutable, and updated stale `package-info.java` Javadocs.
+- **Frontend:** centralized `PageResult<T>` and `queryString` in `shared/api/http.ts`, moved `InventoryPagination` to `shared/components/Pagination.tsx`, extracted `StatusBadge`, `useErrorFocus`, `fieldProps`, and `useIdempotentSubmit`, routed `MovementDetailsPage` through `inventoryApi.movement`, exported `SELLING_PRICE_PATTERN`, and migrated `ProductListPage` and `ProductDetailsPage` to `useRemoteData`.
+
+**Concepts I Should Understand:** layered separation (SQL in repositories, orchestration in services), compile-time typing over `Map<String, Object>`, batch JDBC inserts versus per-row loops, idempotency-key rotation on success versus retention on uncertain retries, and pixel-level visual regression testing.
+
+**Real-World Analogy:** separating `OrderReservationRepository` from `InventoryOrderAccess` is like having the stock clerk fetch and update bin cards while the supervisor enforces the locking order — one coordinates the rule, the other performs the storage operation.
+
+**Problems and Debugging:**
+1. Self-review of `useIdempotentSubmit` caught that `requestId` was not rotated after a successful submission; a second adjustment on the same screen would have reused the first key and returned 409. Added rotation on success and three Vitest tests in `useIdempotentSubmit.test.ts`.
+2. Pixel-by-pixel visual comparison initially showed 39/60 exact matches, with 21 pages differing by 29 or 52 pixels (`0.0024%`–`0.0101%`) in the pagination summary `<span>`. Inspecting diff bounding boxes (`x=372..376` on `customers-desktop.png`) traced it to template-string interpolation altering Chromium glyph kerning relative to separate JSX text nodes; passing JSX children restored **60/60 exact pixel matches**.
+
+**Existing Issues Documented (Not Changed Silently):** `WarehouseFormPage` omits 401 session-refresh handling during initial load; `OrderListPage` does not reset status state on in-place query-string changes; `OrderFormPage`/`StockReceivingPage` re-fetch unrelated dropdowns on search; missing favicon produces a browser 404 console error; `ILIKE '%...%'` queries cannot use B-tree indexes.
+
+**Verification:** backend `mvnw -o -B -ntp verify` passed **18 unit + 73 PostgreSQL integration tests** (0 skipped); frontend `oxlint` passed (0 warnings/errors, 54 files), `vitest` passed **69/69 tests**, `tsc -b && vite build` passed (`348.64 kB` baseline `351.39 kB`, updated `348.70 kB` after JSX node fix; `99.71 kB` gzip); visual comparison passed **60/60 exact pixel matches** across `1280×840`, `768×1024`, and `375×840`. Final post-edit Edge E2E and doc link results are recorded in [COMMAND_LOG.md](COMMAND_LOG.md).
+
+**Interview Questions:**
+1. Why is replacing `Map<String, Object>` with a Java `record` safer even when the JSON shape is identical?
+2. Why does `OrderRepository.insertItems` using `batchUpdate` improve performance without changing business semantics?
+3. Why must `useIdempotentSubmit` rotate `requestId` after success, yet keep it locked after a network timeout followed by a 403?
+4. How does `SqlSearch.containsPattern` paired with `ESCAPE '!'` prevent wildcard bugs without risking SQL injection?
+5. Why was `WarehouseFormPage`'s missing 401 redirect documented separately instead of fixed inside a structural refactor?
+
+**What I Should Practise:** trace `OrderService.confirm` → `InventoryOrderAccess.reserve` → `OrderReservationRepository.reserveItem` and explain why UUID text sorting matches PostgreSQL UUID ordering. These are suggested exercises; developer understanding has not yet been demonstrated.
