@@ -5,7 +5,7 @@ import { ErrorState, LoadingState } from '../../shared/components/Feedback'
 import { useAuth } from '../identity/useAuth'
 import { inventoryApi } from './inventoryApi'
 import type { InventoryBalance, InventoryFilters, StockMovement } from './inventoryApi'
-import { InventoryPagination } from './InventoryPagination'
+import { Pagination } from '../../shared/components/Pagination'
 import { useRemoteData } from '../../shared/hooks/useRemoteData'
 
 export function InventoryPage({ history = false }: { history?: boolean }) {
@@ -50,6 +50,6 @@ export function InventoryPage({ history = false }: { history?: boolean }) {
                   <td><Link className="text-link" to={`/inventory/adjustments?${adjustmentParams}`} aria-label={`Stock adjustments for ${balance.sku} at ${balance.warehouseName}`}>Adjustments</Link></td>
                 </tr>
               })}</tbody></>}
-        </table></div><InventoryPagination page={result.data.page} onPage={page => apply({ ...filters, page })} /></div>}
+        </table></div><Pagination page={result.data.page} onPage={page => apply({ ...filters, page })} /></div>}
   </>
 }

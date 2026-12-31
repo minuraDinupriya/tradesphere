@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ApiError, errorMessage } from '../../shared/api/http'
+import { errorMessage } from '../../shared/api/http'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
 import { FormField } from '../../shared/components/FormField'
+import { Pagination } from '../../shared/components/Pagination'
+import { useErrorFocus } from '../../shared/hooks/useErrorFocus'
+import { useIdempotentSubmit } from '../../shared/hooks/useIdempotentSubmit'
 import { useRemoteData } from '../../shared/hooks/useRemoteData'
+import { fieldProps } from '../../shared/utils/formField'
 import { useAuth } from '../identity/useAuth'
-import { InventoryPagination } from './InventoryPagination'
 import { inventoryApi } from './inventoryApi'
 import type { StockAdjustmentInput } from './inventoryApi'
 
@@ -19,19 +22,14 @@ export function StockAdjustmentsPage() {
   const [count, setCount] = useState('')
   const [reason, setReason] = useState('')
   const [expectedOnHand, setExpectedOnHand] = useState<number | null>(null)
-  const [submitted, setSubmitted] = useState<StockAdjustmentInput | null>(null)
-  const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
-  const [error, setError] = useState('')
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const errorRef = useRef<HTMLDivElement>(null)
+  const { submitted, pending, error, errors, setErrors, submit } = useIdempotentSubmit<StockAdjustmentInput>()
+  const errorRef = useErrorFocus(error)
   const load = useCallback((signal: AbortSignal) => inventoryApi.adjustments(warehouseId, productId, page, signal), [warehouseId, productId, page])
   const result = useRemoteData(load)
   const balance = result.data?.balance
   const history = result.data?.history
   const canAdjust = Boolean(user?.canWriteInventory && balance?.productActive && balance.warehouseActive)
-
-  useEffect(() => { if (error) errorRef.current?.focus() }, [error])
 
   function showPage(next: number) {
     if (next === page) result.reload()
@@ -56,37 +54,31 @@ export function StockAdjustmentsPage() {
       if (Object.keys(invalid).length) { setErrors(invalid); return }
     }
 
-    const input = submitted ?? { warehouseId, productId, expectedOnHand: baseline, countedOnHand, reason: reason.trim(), requestId: crypto.randomUUID() }
-    setSubmitted(input)
-    setPending(true)
-    setNotice('')
-    setError('')
-    setErrors({})
-    try {
-      const response = await inventoryApi.adjust(input)
-      setSubmitted(null)
-      setCount('')
-      setExpectedOnHand(null)
-      setReason('')
-      setNotice(response.replayed ? 'This stock adjustment was already recorded.' : 'Stock adjustment recorded.')
-      showPage(0)
-    } catch (failure) {
-      if (failure instanceof ApiError && failure.problem.status === 401) { await refresh(); return }
-      if (submitted) {
-        setError(`${errorMessage(failure)} The earlier adjustment may already be saved. Retry the same adjustment or check the history before recording another count.`)
-      } else if (failure instanceof ApiError && failure.problem.status < 500) {
-        setSubmitted(null)
-        setErrors(failure.problem.errors ?? {})
+    await submit({
+      buildPayload: requestId => ({ warehouseId, productId, expectedOnHand: baseline, countedOnHand, reason: reason.trim(), requestId }),
+      send: inventoryApi.adjust,
+      beforeSend: () => setNotice(''),
+      onRefreshAuth: refresh,
+      rotateRequestIdOnClientError: true,
+      onSuccess: response => {
+        setCount('')
+        setExpectedOnHand(null)
+        setReason('')
+        setNotice(response.replayed ? 'This stock adjustment was already recorded.' : 'Stock adjustment recorded.')
+        showPage(0)
+      },
+      retryFailureMessage: detail => `${detail} The earlier adjustment may already be saved. Retry the same adjustment or check the history before recording another count.`,
+      onFirstClientError: failure => {
         if (failure.problem.status === 409) {
           setCount('')
           setExpectedOnHand(null)
-          setError(`${errorMessage(failure)} Review the latest balance before entering the count again.`)
           result.reload()
-        } else setError(errorMessage(failure))
-      } else {
-        setError('We could not confirm whether the adjustment was saved. Retry the same adjustment or check the history before recording another count.')
-      }
-    } finally { setPending(false) }
+          return `${errorMessage(failure)} Review the latest balance before entering the count again.`
+        }
+        return undefined
+      },
+      uncertainMessage: 'We could not confirm whether the adjustment was saved. Retry the same adjustment or check the history before recording another count.',
+    })
   }
 
   return <>
@@ -110,13 +102,11 @@ export function StockAdjustmentsPage() {
             <fieldset className="field-grid" disabled={pending || submitted !== null}>
               <legend className="sr-only">Stock adjustment</legend>
               <FormField name="countedOnHand" label="Counted on-hand" required error={errors.countedOnHand} hint="Enter the total physical count, including reserved units.">
-                <input id="countedOnHand" type="number" min={0} max={Number.MAX_SAFE_INTEGER} step={1} required value={count}
-                  aria-invalid={Boolean(errors.countedOnHand)} aria-describedby={errors.countedOnHand ? 'countedOnHand-error' : 'countedOnHand-hint'}
+                <input {...fieldProps('countedOnHand', errors.countedOnHand, true)} type="number" min={0} max={Number.MAX_SAFE_INTEGER} step={1} required value={count}
                   onChange={event => { setCount(event.target.value); setExpectedOnHand(expectedOnHand ?? balance.onHand) }} />
               </FormField>
               <FormField name="reason" label="Reason" required error={errors.reason}>
-                <textarea id="reason" rows={2} maxLength={500} required value={reason} onChange={event => setReason(event.target.value)}
-                  aria-invalid={Boolean(errors.reason)} aria-describedby={errors.reason ? 'reason-error' : undefined} />
+                <textarea {...fieldProps('reason', errors.reason)} rows={2} maxLength={500} required value={reason} onChange={event => setReason(event.target.value)} />
               </FormField>
             </fieldset>
             <div className="form-actions"><button className="button primary" disabled={pending}>
@@ -137,7 +127,7 @@ export function StockAdjustmentsPage() {
                   <td>{entry.reserved.toLocaleString()}</td><td className="preserve-lines">{entry.reason}</td><td>{entry.actorUsername}</td>
                 </tr>)}</tbody>
               </table></div>
-              <InventoryPagination page={history} onPage={showPage} />
+              <Pagination page={history} onPage={showPage} />
             </div>}
         </section>
       </>}

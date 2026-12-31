@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../../shared/api/http'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
 import { FormField } from '../../shared/components/FormField'
+import { useErrorFocus } from '../../shared/hooks/useErrorFocus'
+import { fieldProps } from '../../shared/utils/formField'
 import { useAuth } from '../identity/useAuth'
 import { customerApi } from './customerApi'
 import type { CustomerValues } from './customerApi'
@@ -22,7 +24,7 @@ export function CustomerFormPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [pending, setPending] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const errorRef = useRef<HTMLDivElement>(null)
+  const errorRef = useErrorFocus(saveError)
 
   useEffect(() => {
     if (!id || !user?.canWriteCustomers) return
@@ -36,7 +38,6 @@ export function CustomerFormPage() {
     }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [id, attempt, user?.canWriteCustomers, refresh])
-  useEffect(() => { if (saveError) errorRef.current?.focus() }, [saveError])
 
   if (!user?.canWriteCustomers) return <ErrorState message="Customer write permission is required to manage customers." />
   if (loading) return <LoadingState label="Loading customer…" />
@@ -45,9 +46,7 @@ export function CustomerFormPage() {
   function reload() {
     setLoading(true); setLoadError(null); setSaveError(null); setErrors({}); setAttempt(value => value + 1)
   }
-  function field(name: string) {
-    return { id: name, 'aria-invalid': Boolean(errors[name]), 'aria-describedby': errors[name] ? `${name}-error` : undefined }
-  }
+  function field(name: string) { return fieldProps(name, errors[name]) }
   function change(name: keyof CustomerValues, value: string | boolean) { setValues(current => ({ ...current, [name]: value })) }
   async function save(event: FormEvent) {
     event.preventDefault()

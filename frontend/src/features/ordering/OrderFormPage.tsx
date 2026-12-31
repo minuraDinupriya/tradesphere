@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ApiError, errorMessage } from '../../shared/api/http'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
 import { FormField } from '../../shared/components/FormField'
+import { useErrorFocus } from '../../shared/hooks/useErrorFocus'
+import { useIdempotentSubmit } from '../../shared/hooks/useIdempotentSubmit'
 import { useRemoteData } from '../../shared/hooks/useRemoteData'
+import { fieldProps } from '../../shared/utils/formField'
 import { productApi } from '../catalog/productApi'
 import type { Product } from '../catalog/productApi'
 import { formatLkr } from '../catalog/sellingPriceApi'
@@ -27,12 +29,8 @@ export function OrderFormPage() {
   const [productQuery, setProductQuery] = useState('')
   const [productId, setProductId] = useState('')
   const [items, setItems] = useState<DraftItem[]>([])
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
-  const [submitted, setSubmitted] = useState<OrderInput | null>(null)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const errorRef = useRef<HTMLDivElement>(null)
+  const { submitted, pending, error, errors, setError, setErrors, submit } = useIdempotentSubmit<OrderInput>()
+  const errorRef = useErrorFocus(error)
   const load = useCallback(async (signal: AbortSignal) => {
     const [customers, warehouses, products] = await Promise.all([
       customerApi.list({ q: customerQuery, active: 'true', page: 0, size: 100 }, signal),
@@ -42,14 +40,10 @@ export function OrderFormPage() {
     return { customers: customers.items, warehouses: warehouses.items, products: products.items }
   }, [customerQuery, productQuery])
   const result = useRemoteData(load)
-  useEffect(() => { if (error) errorRef.current?.focus() }, [error])
 
   if (!user?.canWriteOrders) return <ErrorState message="Order write permission is required to create orders." />
   const locked = pending || submitted !== null
-  function field(name: string, hint = false) {
-    return { id: name, 'aria-invalid': Boolean(errors[name]),
-      'aria-describedby': errors[name] ? `${name}-error` : hint ? `${name}-hint` : undefined }
-  }
+  function field(name: string, hint = false) { return fieldProps(name, errors[name], hint) }
 
   function addProduct() {
     const product = result.data?.products.find(option => option.id === productId)
@@ -58,13 +52,13 @@ export function OrderFormPage() {
     if (items.some(item => item.product.id === product.id)) { setError('This product is already in the order. Change its quantity instead.'); return }
     if (items.length >= 100) { setError('An order can contain at most 100 different products.'); return }
     setItems(current => [...current, { product, quantity: '1' }])
-    setProductId(''); setError(null); setErrors({})
+    setProductId(''); setError(''); setErrors({})
   }
 
   function removeProduct(id: string) {
     setItems(current => current.filter(item => item.product.id !== id))
     // Server field errors use item indexes; removing a row invalidates those indexes.
-    setErrors({}); setError(null)
+    setErrors({}); setError('')
   }
 
   async function create(event: FormEvent) {
@@ -81,20 +75,20 @@ export function OrderFormPage() {
       })
       if (Object.keys(validation).length) { setErrors(validation); setError('Check the highlighted order fields.'); return }
     }
-    const payload: OrderInput = submitted ?? { requestId, customerId, warehouseId,
-      items: items.map(item => ({ productId: item.product.id, quantity: Number(item.quantity) })) }
-    setPending(true); setError(null); setErrors({}); setSubmitted(payload)
-    try {
-      const response = await orderApi.create(payload)
-      navigate(`/orders/${response.order.id}`, { state: { notice: response.replayed ? 'This order was already created. A duplicate was not added.' : 'Pending order created. No stock is reserved yet.' } })
-    } catch (failure) {
-      if (failure instanceof ApiError && failure.problem.status === 401) { await refresh(); return }
-      if (submitted) {
-        setError(`${errorMessage(failure)} The earlier order may already exist. Keep this page open and retry the same order, or check the order list before creating another.`)
-      } else if (failure instanceof ApiError && failure.problem.status < 500) {
-        setSubmitted(null); setRequestId(crypto.randomUUID()); setErrors(failure.problem.errors ?? {}); setError(errorMessage(failure))
-      } else setError('We could not confirm whether this order was saved. Keep this page open and retry the same order safely. If you leave, check the order list before creating another.')
-    } finally { setPending(false) }
+    await submit({
+      buildPayload: requestId => ({
+        requestId, customerId, warehouseId,
+        items: items.map(item => ({ productId: item.product.id, quantity: Number(item.quantity) })),
+      }),
+      send: orderApi.create,
+      onRefreshAuth: refresh,
+      rotateRequestIdOnClientError: true,
+      onSuccess: response => {
+        navigate(`/orders/${response.order.id}`, { state: { notice: response.replayed ? 'This order was already created. A duplicate was not added.' : 'Pending order created. No stock is reserved yet.' } })
+      },
+      retryFailureMessage: detail => `${detail} The earlier order may already exist. Keep this page open and retry the same order, or check the order list before creating another.`,
+      uncertainMessage: 'We could not confirm whether this order was saved. Keep this page open and retry the same order safely. If you leave, check the order list before creating another.',
+    })
   }
 
   return <>

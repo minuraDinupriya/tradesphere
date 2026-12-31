@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
+import { Pagination } from '../../shared/components/Pagination'
+import { StatusBadge } from '../../shared/components/StatusBadge'
 import { useRemoteData } from '../../shared/hooks/useRemoteData'
 import { formatLkr } from '../catalog/sellingPriceApi'
 import { useAuth } from '../identity/useAuth'
@@ -40,11 +42,9 @@ export function OrderListPage() {
           <caption className="sr-only">Orders in your organization</caption><thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Warehouse</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Created</th></tr></thead>
           <tbody>{result.data.items.map(order => <tr key={order.id}>
             <td><Link className="product-name" to={`/orders/${order.id}`} aria-label={`View order ${order.id}`}>{order.id}</Link></td><td>{order.customerName}</td><td>{order.warehouseName}</td>
-            <td><span className={`status-badge ${order.status === 'PENDING' || order.status === 'CANCELLED' ? 'inactive' : 'active'}`}>{orderStatusLabels[order.status]}</span></td>
+            <td><StatusBadge active={order.status !== 'PENDING' && order.status !== 'CANCELLED'} label={orderStatusLabels[order.status]} /></td>
             <td>{formatLkr(order.totalAmount)}</td><td>{new Date(order.createdAt).toLocaleString('en-GB')}</td>
           </tr>)}</tbody>
-        </table></div><div className="pagination"><span>{result.data.totalElements} results · Page {result.data.page + 1} of {Math.max(1, result.data.totalPages)}</span>
-          <div className="pagination-controls"><button className="button secondary" disabled={filters.page === 0} onClick={() => apply({ ...filters, page: filters.page - 1 })}>Previous</button>
-            <button className="button secondary" disabled={filters.page + 1 >= result.data.totalPages} onClick={() => apply({ ...filters, page: filters.page + 1 })}>Next</button></div></div></div>}
+        </table></div><Pagination page={result.data} onPage={page => apply({ ...filters, page })} /></div>}
   </>
 }
