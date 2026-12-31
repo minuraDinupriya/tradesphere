@@ -1,2 +1,2 @@
-/** Customer management and pending/confirmed orders; cancellation and fulfillment remain future work. */
+/** Ordering capability: customers, snapshotted orders, lifecycle transitions, and scoped order history. */
 package com.tradesphere.ordering;

@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import com.tradesphere.api.PageResult;
 import com.tradesphere.catalog.CatalogProductAccess;
 import com.tradesphere.inventory.InventoryOrderAccess;
 import com.tradesphere.inventory.InsufficientStockException;
@@ -72,10 +73,11 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public Page list(UUID organizationId, String q, String status, int page, int size) {
-        var items = orders.list(organizationId, q.strip(), status, page, size);
-        var total = orders.count(organizationId, q.strip(), status);
-        return new Page(items, total, page, size, (total + size - 1) / size);
+    public PageResult<OrderSummary> list(UUID organizationId, String q, String status, int page, int size) {
+        var trimmed = q.strip();
+        var items = orders.list(organizationId, trimmed, status, page, size);
+        var total = orders.count(organizationId, trimmed, status);
+        return PageResult.of(items, total, page, size);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -116,5 +118,4 @@ public class OrderService {
     private static OrderException conflict(String message) { return new OrderException(HttpStatus.CONFLICT, message); }
     public record Result(OrderDetail order, boolean replayed) { }
     public record History(List<OrderStateEvent> transitions, List<com.tradesphere.inventory.OrderInventoryMovement> movements) { }
-    public record Page(List<OrderSummary> items, long totalElements, int page, int size, long totalPages) { }
 }

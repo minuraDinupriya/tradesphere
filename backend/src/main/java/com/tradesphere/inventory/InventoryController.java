@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import com.tradesphere.api.PageResult;
 import com.tradesphere.identity.OrganizationUser;
 
 @RestController
@@ -27,7 +28,7 @@ public class InventoryController {
     }
 
     @GetMapping
-    public InventoryPage<InventoryBalance> balances(@AuthenticationPrincipal OrganizationUser user,
+    public PageResult<InventoryBalance> balances(@AuthenticationPrincipal OrganizationUser user,
             @RequestParam(defaultValue = "") @Size(max = 100) String q,
             @RequestParam(required = false) UUID warehouseId, @RequestParam(required = false) UUID productId,
             @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
@@ -35,7 +36,7 @@ public class InventoryController {
     }
 
     @GetMapping("/movements")
-    public InventoryPage<StockMovement> movements(@AuthenticationPrincipal OrganizationUser user,
+    public PageResult<StockMovement> movements(@AuthenticationPrincipal OrganizationUser user,
             @RequestParam(defaultValue = "") @Size(max = 100) String q,
             @RequestParam(required = false) UUID warehouseId, @RequestParam(required = false) UUID productId,
             @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {

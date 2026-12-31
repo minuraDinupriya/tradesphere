@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.tradesphere.api.PageResult;
 import com.tradesphere.identity.OrganizationUser;
 
 @RestController
@@ -60,7 +61,7 @@ public class OrderController {
     public OrderService.History history(@AuthenticationPrincipal OrganizationUser user, @PathVariable UUID id) { return orders.history(user.organizationId(), id); }
 
     @GetMapping
-    public OrderService.Page list(@AuthenticationPrincipal OrganizationUser user,
+    public PageResult<OrderSummary> list(@AuthenticationPrincipal OrganizationUser user,
             @RequestParam(defaultValue = "") @Size(max = 100) String q,
             @RequestParam(defaultValue = "") @Pattern(regexp = "|PENDING|CONFIRMED|PROCESSING|FULFILLED|CANCELLED") String status,
             @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {

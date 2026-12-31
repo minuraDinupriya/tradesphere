@@ -3,6 +3,7 @@ package com.tradesphere.catalog;
 import java.util.List;
 import java.util.UUID;
 
+import com.tradesphere.api.PageResult;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -41,14 +42,14 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public ProductPage list(UUID organizationId, String query, String category, Boolean active, int page, int size) {
-        var items = products.list(organizationId, query.strip(), category.strip(), active, page, size);
-        var total = products.count(organizationId, query.strip(), category.strip(), active);
-        return new ProductPage(items, total, page, size, (int) ((total + size - 1) / size));
+    public PageResult<Product> list(UUID organizationId, String query, String category, Boolean active, int page, int size) {
+        var trimmedQuery = query.strip();
+        var trimmedCategory = category.strip();
+        var items = products.list(organizationId, trimmedQuery, trimmedCategory, active, page, size);
+        var total = products.count(organizationId, trimmedQuery, trimmedCategory, active);
+        return PageResult.of(items, total, page, size);
     }
 
     @Transactional(readOnly = true)
     public List<String> categories(UUID organizationId) { return products.categories(organizationId); }
-
-    public record ProductPage(List<Product> items, long totalElements, int page, int size, int totalPages) { }
 }

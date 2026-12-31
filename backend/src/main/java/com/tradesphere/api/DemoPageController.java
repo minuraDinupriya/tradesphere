@@ -1,14 +1,18 @@
 package com.tradesphere.api;
 
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
-import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /** Same-origin React routing in the packaged demo. API routes retain their separate security rules. */
-@Controller
+@Configuration
 @Profile("demo")
-public class DemoPageController {
-    @GetMapping({"/", "/dashboard", "/products", "/products/**", "/customers", "/customers/**",
-            "/orders", "/orders/**", "/warehouses", "/warehouses/**", "/inventory", "/inventory/**"})
-    public String page() { return "forward:/index.html"; }
+public class DemoPageController implements WebMvcConfigurer {
+    @Override
+    public void addViewControllers(ViewControllerRegistry registry) {
+        for (var path : SpaRoutes.PATHS) {
+            registry.addViewController(path).setViewName("forward:/index.html");
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package com.tradesphere.inventory;
 
+import com.tradesphere.api.PageResult;
 import com.tradesphere.catalog.CatalogProductAccess;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -28,7 +29,7 @@ public class StockAdjustmentService {
                 .stream().findFirst().orElseThrow(StockAdjustmentService::balanceNotFound);
         var items = adjustments.history(organizationId, warehouseId, productId, page, size);
         var count = adjustments.count(organizationId, warehouseId, productId);
-        return new AdjustmentHistory(balance, InventoryPage.of(items, count, page, size));
+        return new AdjustmentHistory(balance, PageResult.of(items, count, page, size));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -82,5 +83,5 @@ public class StockAdjustmentService {
 
     public record AdjustmentResult(StockAdjustment adjustment, boolean replayed) { }
 
-    public record AdjustmentHistory(InventoryBalance balance, InventoryPage<StockAdjustment> history) { }
+    public record AdjustmentHistory(InventoryBalance balance, PageResult<StockAdjustment> history) { }
 }

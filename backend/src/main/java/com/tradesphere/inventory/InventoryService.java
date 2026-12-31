@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import com.tradesphere.api.PageResult;
 import com.tradesphere.catalog.CatalogProductAccess;
 
 @Service
@@ -39,15 +40,17 @@ public class InventoryService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public InventoryPage<InventoryBalance> balances(UUID organizationId, String q, UUID warehouseId, UUID productId, int page, int size) {
-        return InventoryPage.of(inventory.balances(organizationId, q.strip(), warehouseId, productId, page, size),
-                inventory.balanceCount(organizationId, q.strip(), warehouseId, productId), page, size);
+    public PageResult<InventoryBalance> balances(UUID organizationId, String q, UUID warehouseId, UUID productId, int page, int size) {
+        var trimmed = q.strip();
+        return PageResult.of(inventory.balances(organizationId, trimmed, warehouseId, productId, page, size),
+                inventory.balanceCount(organizationId, trimmed, warehouseId, productId), page, size);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public InventoryPage<StockMovement> movements(UUID organizationId, String q, UUID warehouseId, UUID productId, int page, int size) {
-        return InventoryPage.of(inventory.movements(organizationId, q.strip(), warehouseId, productId, page, size),
-                inventory.movementCount(organizationId, q.strip(), warehouseId, productId), page, size);
+    public PageResult<StockMovement> movements(UUID organizationId, String q, UUID warehouseId, UUID productId, int page, int size) {
+        var trimmed = q.strip();
+        return PageResult.of(inventory.movements(organizationId, trimmed, warehouseId, productId, page, size),
+                inventory.movementCount(organizationId, trimmed, warehouseId, productId), page, size);
     }
 
     @Transactional(readOnly = true)

@@ -11,6 +11,22 @@ public class OrderReservationRepository {
     private final NamedParameterJdbcTemplate jdbc;
     public OrderReservationRepository(NamedParameterJdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    public boolean reserveItem(UUID organizationId, UUID orderId, UUID warehouseId, UUID actorId, UUID productId, long quantity) {
+        var parameters = scope(organizationId, orderId).addValue("warehouseId", warehouseId)
+                .addValue("productId", productId).addValue("quantity", quantity).addValue("actorId", actorId);
+        var changed = jdbc.update("""
+                UPDATE tradesphere.inventory_balances SET reserved = reserved + :quantity, updated_at = now()
+                WHERE organization_id = :organizationId AND warehouse_id = :warehouseId AND product_id = :productId
+                  AND on_hand - reserved >= :quantity
+                """, parameters);
+        if (changed == 0) return false;
+        jdbc.update("""
+                INSERT INTO tradesphere.stock_reservations (organization_id, order_id, warehouse_id, product_id, quantity, reserved_by)
+                VALUES (:organizationId, :orderId, :warehouseId, :productId, :quantity, :actorId)
+                """, parameters);
+        return true;
+    }
+
     public List<Reservation> lock(UUID organizationId, UUID orderId) {
         return jdbc.query("""
                 SELECT product_id,quantity,status FROM tradesphere.stock_reservations

@@ -2,6 +2,7 @@ package com.tradesphere.identity;
 
 import java.io.IOException;
 
+import com.tradesphere.api.SpaRoutes;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,9 +22,8 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers("/api/v1/auth/session").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/dashboard").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/dashboard",
-                                "/products", "/products/**", "/customers", "/customers/**", "/orders", "/orders/**",
-                                "/warehouses", "/warehouses/**", "/inventory", "/inventory/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/index.html", "/assets/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, SpaRoutes.PATHS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/products/*/selling-price").hasAuthority("prices:read")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/products/*/selling-price").hasAuthority("prices:write")
                         .requestMatchers(HttpMethod.GET, "/api/v1/customers", "/api/v1/customers/**").hasAuthority("customers:read")

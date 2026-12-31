@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.tradesphere.api.PageResult;
 import com.tradesphere.identity.OrganizationUser;
 
 @RestController
@@ -49,19 +50,17 @@ public class ProductController {
     }
 
     @GetMapping
-    public ProductPageResponse list(@AuthenticationPrincipal OrganizationUser user,
-                                    @RequestParam(defaultValue = "") @Size(max = 100) String q,
-                                    @RequestParam(defaultValue = "") @Size(max = 80) String category,
-                                    @RequestParam(required = false) Boolean active,
-                                    @RequestParam(defaultValue = "0") @Min(0) int page,
-                                    @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+    public PageResult<ProductResponse> list(@AuthenticationPrincipal OrganizationUser user,
+                                            @RequestParam(defaultValue = "") @Size(max = 100) String q,
+                                            @RequestParam(defaultValue = "") @Size(max = 80) String category,
+                                            @RequestParam(required = false) Boolean active,
+                                            @RequestParam(defaultValue = "0") @Min(0) int page,
+                                            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         var result = products.list(user.organizationId(), q, category, active, page, size);
-        return new ProductPageResponse(result.items().stream().map(ProductResponse::from).toList(),
+        return new PageResult<>(result.items().stream().map(ProductResponse::from).toList(),
                 result.totalElements(), result.page(), result.size(), result.totalPages());
     }
 
     @GetMapping("/categories")
     public List<String> categories(@AuthenticationPrincipal OrganizationUser user) { return products.categories(user.organizationId()); }
-
-    public record ProductPageResponse(List<ProductResponse> items, long totalElements, int page, int size, int totalPages) { }
 }

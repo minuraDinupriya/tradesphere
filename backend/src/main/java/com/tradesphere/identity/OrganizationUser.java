@@ -2,6 +2,7 @@ package com.tradesphere.identity;
 
 import java.util.Collection;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.security.core.GrantedAuthority;
@@ -24,7 +25,7 @@ public record OrganizationUser(UUID id, UUID organizationId, String organization
         if (canWriteCustomers) permissions.add(new SimpleGrantedAuthority("customers:write"));
         if (canWritePrices) permissions.add(new SimpleGrantedAuthority("prices:write"));
         if (canWriteOrders) permissions.add(new SimpleGrantedAuthority("orders:write"));
-        return permissions;
+        return List.copyOf(permissions);
     }
 
     @Override
