@@ -1,6 +1,6 @@
 package com.tradesphere.ordering;
 
-import java.util.List;
+import com.tradesphere.api.PageResult;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -29,11 +29,10 @@ public class CustomerService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public CustomerPage list(UUID organizationId, String q, Boolean active, int page, int size) {
-        var items = customers.list(organizationId, q.strip(), active, page, size);
-        var total = customers.count(organizationId, q.strip(), active);
-        return new CustomerPage(items, total, page, size, (total + size - 1) / size);
+    public PageResult<Customer> list(UUID organizationId, String q, Boolean active, int page, int size) {
+        var trimmed = q.strip();
+        var items = customers.list(organizationId, trimmed, active, page, size);
+        var total = customers.count(organizationId, trimmed, active);
+        return PageResult.of(items, total, page, size);
     }
-
-    public record CustomerPage(List<Customer> items, long totalElements, int page, int size, long totalPages) { }
 }

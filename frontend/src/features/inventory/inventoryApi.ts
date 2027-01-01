@@ -1,6 +1,7 @@
-import { request } from '../../shared/api/http'
+import { queryString, request } from '../../shared/api/http'
+import type { PageResult } from '../../shared/api/http'
 
-export interface PageResult<T> { items: T[]; totalElements: number; page: number; size: number; totalPages: number }
+export type { PageResult }
 export interface WarehouseValues { code: string; name: string; location: string | null; active: boolean }
 export interface Warehouse extends WarehouseValues { id: string; version: number; createdAt: string; updatedAt: string }
 export interface InventoryBalance {
@@ -20,24 +21,19 @@ export interface StockAdjustment extends Pick<StockAdjustmentInput, 'warehouseId
   id: string; previousOnHand: number; reserved: number; actorUsername: string; occurredAt: string
 }
 
-function params(values: Record<string, string | number | boolean | undefined>) {
-  const result = new URLSearchParams()
-  Object.entries(values).forEach(([key, value]) => { if (value !== undefined && value !== '') result.set(key, String(value)) })
-  return result.toString()
-}
-
 export const inventoryApi = {
   warehouses: (filters: { q?: string; active?: boolean; page?: number; size?: number }, signal?: AbortSignal) =>
-    request<PageResult<Warehouse>>(`/warehouses?${params(filters)}`, { signal }),
+    request<PageResult<Warehouse>>(`/warehouses?${queryString(filters)}`, { signal }),
   warehouse: (id: string, signal?: AbortSignal) => request<Warehouse>(`/warehouses/${encodeURIComponent(id)}`, { signal }),
   createWarehouse: (values: WarehouseValues) => request<Warehouse>('/warehouses', { method: 'POST', body: JSON.stringify(values) }),
   updateWarehouse: (id: string, values: WarehouseValues, version: number) =>
     request<Warehouse>(`/warehouses/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ ...values, version }) }),
-  balances: (filters: InventoryFilters, signal?: AbortSignal) => request<PageResult<InventoryBalance>>(`/inventory?${params({ ...filters })}`, { signal }),
-  movements: (filters: InventoryFilters, signal?: AbortSignal) => request<PageResult<StockMovement>>(`/inventory/movements?${params({ ...filters })}`, { signal }),
+  balances: (filters: InventoryFilters, signal?: AbortSignal) => request<PageResult<InventoryBalance>>(`/inventory?${queryString({ ...filters })}`, { signal }),
+  movements: (filters: InventoryFilters, signal?: AbortSignal) => request<PageResult<StockMovement>>(`/inventory/movements?${queryString({ ...filters })}`, { signal }),
+  movement: (id: string, signal?: AbortSignal) => request<StockMovement>(`/inventory/movements/${encodeURIComponent(id)}`, { signal }),
   receive: (input: StockReceiptInput) => request<{ movement: StockMovement; replayed: boolean }>('/inventory/receipts', { method: 'POST', body: JSON.stringify(input) }),
   adjustments: (warehouseId: string, productId: string, page: number, signal?: AbortSignal) =>
-    request<{ balance: InventoryBalance; history: PageResult<StockAdjustment> }>(`/stock-adjustments?${params({ warehouseId, productId, page, size: 25 })}`, { signal }),
+    request<{ balance: InventoryBalance; history: PageResult<StockAdjustment> }>(`/stock-adjustments?${queryString({ warehouseId, productId, page, size: 25 })}`, { signal }),
   adjust: (input: StockAdjustmentInput) =>
     request<{ adjustment: StockAdjustment; replayed: boolean }>('/stock-adjustments', { method: 'POST', body: JSON.stringify(input) }),
 }

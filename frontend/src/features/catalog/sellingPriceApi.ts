@@ -1,5 +1,7 @@
 import { request } from '../../shared/api/http'
 
+export const SELLING_PRICE_PATTERN = /^[0-9]{1,12}(\.[0-9]{1,2})?$/
+
 export interface SellingPrice { productId: string; currency: 'LKR'; amount: string | null; version: number }
 
 export const sellingPriceApi = {

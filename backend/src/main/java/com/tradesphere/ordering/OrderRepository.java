@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.tradesphere.persistence.SqlSearch;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -46,14 +47,16 @@ public class OrderRepository {
     }
 
     public void insertItems(UUID organizationId, UUID orderId, List<OrderItem> items) {
-        for (var item : items) {
-            jdbc.update("""
-                    INSERT INTO tradesphere.order_items (organization_id, order_id, product_id, sku, product_name, unit_of_measure, quantity, unit_price)
-                    VALUES (:organizationId, :orderId, :productId, :sku, :name, :unit, :quantity, :price)
-                    """, scope(organizationId).addValue("orderId", orderId).addValue("productId", item.productId()).addValue("sku", item.sku())
-                            .addValue("name", item.productName()).addValue("unit", item.unitOfMeasure()).addValue("quantity", item.quantity())
-                            .addValue("price", new BigDecimal(item.unitPrice())));
-        }
+        var batch = items.stream()
+                .map(item -> scope(organizationId).addValue("orderId", orderId).addValue("productId", item.productId())
+                        .addValue("sku", item.sku()).addValue("name", item.productName())
+                        .addValue("unit", item.unitOfMeasure()).addValue("quantity", item.quantity())
+                        .addValue("price", new BigDecimal(item.unitPrice())))
+                .toArray(MapSqlParameterSource[]::new);
+        jdbc.batchUpdate("""
+                INSERT INTO tradesphere.order_items (organization_id, order_id, product_id, sku, product_name, unit_of_measure, quantity, unit_price)
+                VALUES (:organizationId, :orderId, :productId, :sku, :name, :unit, :quantity, :price)
+                """, batch);
     }
 
     public List<OrderItem> items(UUID organizationId, UUID orderId) {
@@ -89,8 +92,7 @@ public class OrderRepository {
 
     private static MapSqlParameterSource scope(UUID organizationId) { return new MapSqlParameterSource("organizationId", organizationId); }
     private static MapSqlParameterSource filter(UUID organizationId, String q, String status) {
-        var pattern = "%" + q.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        return scope(organizationId).addValue("q", q).addValue("pattern", pattern).addValue("status", status);
+        return scope(organizationId).addValue("q", q).addValue("pattern", SqlSearch.containsPattern(q)).addValue("status", status);
     }
 
     private static OrderSummary map(ResultSet rs, int row) throws SQLException {

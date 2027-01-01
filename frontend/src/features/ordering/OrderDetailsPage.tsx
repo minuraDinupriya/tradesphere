@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../../shared/api/http'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
+import { StatusBadge } from '../../shared/components/StatusBadge'
+import { useErrorFocus } from '../../shared/hooks/useErrorFocus'
 import { useRemoteData } from '../../shared/hooks/useRemoteData'
 import { formatLkr } from '../catalog/sellingPriceApi'
 import { useAuth } from '../identity/useAuth'
@@ -23,8 +25,7 @@ export function OrderDetailsPage() {
   const [chosen, setChosen] = useState<OrderAction | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>((location.state as { notice?: string } | null)?.notice ?? null)
-  const errorRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (error) errorRef.current?.focus() }, [error])
+  const errorRef = useErrorFocus(error)
 
   async function act(action: OrderAction) {
     if (pending) return
@@ -53,7 +54,7 @@ export function OrderDetailsPage() {
   return <>
     <Link className="back-link" to="/orders">← Back to orders</Link>
     <div className="page-heading"><div><h1>Order details</h1><p className="muted order-identifier">{order.id}</p></div>
-      <span className={`status-badge ${order.status === 'CANCELLED' || order.status === 'PENDING' ? 'inactive' : 'active'}`}>{orderStatusLabels[order.status]}</span></div>
+      <StatusBadge active={order.status !== 'CANCELLED' && order.status !== 'PENDING'} label={orderStatusLabels[order.status]} /></div>
     {notice && <p className="success-panel" role="status">{notice}</p>}
     <section className="form-card"><dl className="detail-grid">
       <div><dt>Customer</dt><dd>{order.customerName}</dd></div><div><dt>Warehouse</dt><dd>{order.warehouseName}<span className="cell-detail">{order.warehouseCode}</span></dd></div>

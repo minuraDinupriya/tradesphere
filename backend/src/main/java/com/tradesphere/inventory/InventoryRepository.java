@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.tradesphere.persistence.SqlSearch;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -103,8 +104,8 @@ public class InventoryRepository {
     }
 
     private static MapSqlParameterSource filter(UUID organizationId, String q, UUID warehouseId, UUID productId) {
-        var pattern = "%" + q.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        return new MapSqlParameterSource("organizationId", organizationId).addValue("q", q).addValue("pattern", pattern)
+        return new MapSqlParameterSource("organizationId", organizationId).addValue("q", q)
+                .addValue("pattern", SqlSearch.containsPattern(q))
                 .addValue("warehouseId", warehouseId, java.sql.Types.OTHER).addValue("productId", productId, java.sql.Types.OTHER);
     }
 

@@ -1,2 +1,2 @@
-/** Identity capability boundary. Authentication and authorization are not implemented yet. */
+/** Identity capability: session authentication, CSRF protection, permissions, and initial bootstrap. */
 package com.tradesphere.identity;

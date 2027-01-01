@@ -1,13 +1,12 @@
 import { useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { request } from '../../shared/api/http'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
-import type { StockMovement } from './inventoryApi'
 import { useRemoteData } from '../../shared/hooks/useRemoteData'
+import { inventoryApi } from './inventoryApi'
 
 export function MovementDetailsPage() {
   const { id } = useParams()
-  const load = useCallback((signal: AbortSignal) => request<StockMovement>(`/inventory/movements/${encodeURIComponent(id!)}`, { signal }), [id])
+  const load = useCallback((signal: AbortSignal) => inventoryApi.movement(id!, signal), [id])
   const { data, loading, error, reload } = useRemoteData(load)
   if (loading) return <LoadingState label="Loading stock movement…" />
   if (error) return <ErrorState message={error} onRetry={reload} />

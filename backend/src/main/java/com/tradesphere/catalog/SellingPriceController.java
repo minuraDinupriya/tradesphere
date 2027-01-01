@@ -35,6 +35,6 @@ public class SellingPriceController {
 
     public record PriceRequest(
             @JsonDeserialize(using = SellingPriceStringDeserializer.class)
-            @NotBlank @Pattern(regexp = "[0-9]{1,12}(\\.[0-9]{1,2})?", message = "Use a nonnegative LKR amount with up to 12 whole digits and two decimal places.") String amount,
+            @NotBlank @Pattern(regexp = SellingPriceAmount.PRICE_PATTERN, message = "Use a nonnegative LKR amount with up to 12 whole digits and two decimal places.") String amount,
             @NotNull @PositiveOrZero Long version) { }
 }

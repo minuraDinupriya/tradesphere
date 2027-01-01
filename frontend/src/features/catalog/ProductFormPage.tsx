@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../../shared/api/http'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
 import { FormField } from '../../shared/components/FormField'
+import { useErrorFocus } from '../../shared/hooks/useErrorFocus'
+import { fieldProps } from '../../shared/utils/formField'
 import { useAuth } from '../identity/useAuth'
 import { productApi } from './productApi'
 import type { Product, ProductValues } from './productApi'
@@ -22,7 +24,7 @@ export function ProductFormPage() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [attempt, setAttempt] = useState(0)
-  const errorRef = useRef<HTMLDivElement>(null)
+  const errorRef = useErrorFocus(saveError)
 
   useEffect(() => {
     if (!id || !user?.canWriteCatalog) return
@@ -36,16 +38,11 @@ export function ProductFormPage() {
     return () => controller.abort()
   }, [id, attempt, user?.canWriteCatalog, refresh])
 
-  useEffect(() => { if (saveError) errorRef.current?.focus() }, [saveError])
-
   if (!user?.canWriteCatalog) return <ErrorState message="You have read-only catalog access. You can view products but cannot create or edit them." />
   if (loading) return <LoadingState label="Loading product…" />
   if (loadError) return <ErrorState message={loadError} onRetry={() => { setLoading(true); setLoadError(null); setAttempt(attempt + 1) }} />
 
-  function field(name: string, hint = false) {
-    return { id: name, 'aria-invalid': Boolean(errors[name]),
-      'aria-describedby': errors[name] ? `${name}-error` : hint ? `${name}-hint` : undefined }
-  }
+  function field(name: string, hint = false) { return fieldProps(name, errors[name], hint) }
 
   function change(name: keyof ProductValues, value: string | boolean) { setValues(current => ({ ...current, [name]: value })) }
 

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.tradesphere.persistence.SqlSearch;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -73,9 +74,8 @@ public class ProductRepository {
     }
 
     private static MapSqlParameterSource filter(UUID organizationId, String query, String category, Boolean active) {
-        var escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_");
         return new MapSqlParameterSource("organizationId", organizationId).addValue("query", query)
-                .addValue("pattern", "%" + escaped + "%").addValue("category", category)
+                .addValue("pattern", SqlSearch.containsPattern(query)).addValue("category", category)
                 .addValue("active", active, java.sql.Types.BOOLEAN);
     }
 

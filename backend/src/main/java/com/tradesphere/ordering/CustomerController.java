@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.tradesphere.api.PageResult;
 import com.tradesphere.identity.OrganizationUser;
 
 @RestController
@@ -41,7 +42,7 @@ public class CustomerController {
     }
 
     @GetMapping
-    public CustomerService.CustomerPage list(@AuthenticationPrincipal OrganizationUser user,
+    public PageResult<Customer> list(@AuthenticationPrincipal OrganizationUser user,
             @RequestParam(defaultValue = "") @Size(max = 100) String q,
             @RequestParam(required = false) Boolean active,
             @RequestParam(defaultValue = "0") @Min(0) int page,

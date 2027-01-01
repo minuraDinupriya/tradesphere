@@ -1,4 +1,5 @@
-import { request } from '../../shared/api/http'
+import { queryString, request } from '../../shared/api/http'
+import type { PageResult } from '../../shared/api/http'
 
 export interface CustomerValues {
   name: string
@@ -10,13 +11,11 @@ export interface CustomerValues {
 }
 export interface Customer extends CustomerValues { id: string; version: number; createdAt: string; updatedAt: string }
 export interface CustomerFilters { q: string; active: string; page: number; size: number }
-export interface CustomerPage { items: Customer[]; totalElements: number; page: number; size: number; totalPages: number }
+export type CustomerPage = PageResult<Customer>
 
 export const customerApi = {
   list(filters: CustomerFilters, signal?: AbortSignal) {
-    const parameters = new URLSearchParams({ q: filters.q, page: String(filters.page), size: String(filters.size) })
-    if (filters.active) parameters.set('active', filters.active)
-    return request<CustomerPage>(`/customers?${parameters}`, { signal })
+    return request<CustomerPage>(`/customers?${queryString({ ...filters })}`, { signal })
   },
   get: (id: string, signal?: AbortSignal) => request<Customer>(`/customers/${encodeURIComponent(id)}`, { signal }),
   create: (values: CustomerValues) => request<Customer>('/customers', { method: 'POST', body: JSON.stringify(values) }),

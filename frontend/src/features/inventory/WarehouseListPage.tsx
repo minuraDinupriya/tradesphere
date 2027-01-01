@@ -2,9 +2,10 @@ import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
+import { Pagination } from '../../shared/components/Pagination'
+import { StatusBadge } from '../../shared/components/StatusBadge'
 import { useAuth } from '../identity/useAuth'
 import { inventoryApi } from './inventoryApi'
-import { InventoryPagination } from './InventoryPagination'
 import { useRemoteData } from '../../shared/hooks/useRemoteData'
 
 export function WarehouseListPage() {
@@ -32,7 +33,7 @@ export function WarehouseListPage() {
         : result.data && <div className="table-panel"><p className="table-hint">Scroll the table horizontally to see all columns.</p><div className="table-scroll"><table>
           <caption className="sr-only">Organization warehouses</caption><thead><tr><th scope="col">Warehouse</th><th scope="col">Code</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
           <tbody>{result.data.items.map(warehouse => <tr key={warehouse.id}><td><Link className="product-name" to={`/warehouses/${warehouse.id}`}>{warehouse.name}</Link></td><td>{warehouse.code}</td><td>{warehouse.location || 'Not specified'}</td>
-            <td><span className={`status-badge ${warehouse.active ? 'active' : 'inactive'}`}>{warehouse.active ? 'Active' : 'Inactive'}</span></td><td>{user?.canWriteInventory ? <Link className="text-link" to={`/warehouses/${warehouse.id}/edit`} aria-label={`Edit ${warehouse.name}`}>Edit</Link> : <Link className="text-link" to={`/warehouses/${warehouse.id}`}>View</Link>}</td></tr>)}</tbody>
-        </table></div><InventoryPagination page={result.data} onPage={page => apply({ ...filters, page })} /></div>}
+            <td><StatusBadge active={warehouse.active} label={warehouse.active ? 'Active' : 'Inactive'} /></td><td>{user?.canWriteInventory ? <Link className="text-link" to={`/warehouses/${warehouse.id}/edit`} aria-label={`Edit ${warehouse.name}`}>Edit</Link> : <Link className="text-link" to={`/warehouses/${warehouse.id}`}>View</Link>}</td></tr>)}</tbody>
+        </table></div><Pagination page={result.data} onPage={page => apply({ ...filters, page })} /></div>}
   </>
 }

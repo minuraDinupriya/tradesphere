@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../../shared/api/http'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
 import { FormField } from '../../shared/components/FormField'
+import { useErrorFocus } from '../../shared/hooks/useErrorFocus'
 import { useRemoteData } from '../../shared/hooks/useRemoteData'
+import { fieldProps } from '../../shared/utils/formField'
 import { useAuth } from '../identity/useAuth'
 import { productApi } from './productApi'
-import { formatLkr, sellingPriceApi } from './sellingPriceApi'
+import { formatLkr, SELLING_PRICE_PATTERN, sellingPriceApi } from './sellingPriceApi'
 
 export function SellingPricePage() {
   const { id } = useParams()
@@ -17,20 +19,19 @@ export function SellingPricePage() {
   const [error, setError] = useState<string | null>(null)
   const [fieldError, setFieldError] = useState<string | undefined>()
   const [notice, setNotice] = useState<string | null>(null)
-  const errorRef = useRef<HTMLDivElement>(null)
+  const errorRef = useErrorFocus(error)
   const load = useCallback(async (signal: AbortSignal) => {
     const [product, price] = await Promise.all([productApi.get(id!, signal), sellingPriceApi.get(id!, signal)])
     return { product, price }
   }, [id])
   const result = useRemoteData(load)
-  useEffect(() => { if (error) errorRef.current?.focus() }, [error])
 
   async function save(event: FormEvent) {
     event.preventDefault()
     if (pending || !result.data) return
     setError(null); setFieldError(undefined); setNotice(null)
     const value = amount.trim()
-    if (!/^[0-9]{1,12}(\.[0-9]{1,2})?$/.test(value)) {
+    if (!SELLING_PRICE_PATTERN.test(value)) {
       setFieldError('Use a nonnegative LKR amount with up to 12 whole digits and two decimal places.')
       setError('Check the highlighted selling price.')
       return
@@ -61,8 +62,8 @@ export function SellingPricePage() {
     {user?.canWritePrices ? <form className="product-form" onSubmit={save}>
       <section className="form-card"><h2>Set selling price</h2><fieldset className="field-grid" disabled={pending}><legend className="sr-only">Selling price details</legend>
         <FormField name="amount" label="New selling price (LKR)" required error={fieldError} hint="Zero is allowed. Use up to two decimal places; extra decimals are rejected.">
-          <input id="amount" type="text" inputMode="decimal" maxLength={15} required value={amount} placeholder={price.amount ?? '0.00'}
-            aria-invalid={Boolean(fieldError)} aria-describedby={fieldError ? 'amount-error' : 'amount-hint'} onChange={event => setAmount(event.target.value)} />
+          <input {...fieldProps('amount', fieldError, true)} type="text" inputMode="decimal" maxLength={15} required value={amount} placeholder={price.amount ?? '0.00'}
+            onChange={event => setAmount(event.target.value)} />
         </FormField></fieldset></section>
       {error && <div className="error-panel" role="alert" tabIndex={-1} ref={errorRef}><p>{error}</p><button className="button secondary" type="button" onClick={reload}>Reload latest price (discards entry)</button></div>}
       <div className="form-actions"><button className="button primary" disabled={pending}>{pending ? 'Saving…' : 'Save selling price'}</button></div>

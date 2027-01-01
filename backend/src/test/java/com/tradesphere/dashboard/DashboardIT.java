@@ -24,12 +24,13 @@ class DashboardIT {
             jdbc.update("INSERT INTO tradesphere.warehouses(id,organization_id,code,name,active) VALUES (?,?,'WH','Fictional warehouse',false)",warehouse,org);
             jdbc.update("INSERT INTO tradesphere.inventory_balances(organization_id,warehouse_id,product_id,on_hand,reserved) VALUES (?,?,?,4,4)",org,warehouse,product);
             var summary=dashboard.summary(org);
-            assertThat(((Number)summary.counts().get("activeProducts")).longValue()).isEqualTo(1);
-            assertThat(((Number)summary.counts().get("warehouses")).longValue()).isEqualTo(1);
-            assertThat(((Number)summary.counts().get("zeroAvailableBalances")).longValue()).isEqualTo(1);
+            assertThat(summary.counts().activeProducts()).isEqualTo(1);
+            assertThat(summary.counts().warehouses()).isEqualTo(1);
+            assertThat(summary.counts().zeroAvailableBalances()).isEqualTo(1);
             assertThat(summary.recentOrders()).isEmpty();
-            assertThat(((Number)dashboard.summary(other).counts().get("warehouses")).longValue()).isZero();
-            assertThat(dashboard.summary(UUID.randomUUID()).counts().values()).allSatisfy(value -> assertThat(((Number)value).longValue()).isZero());
+            assertThat(dashboard.summary(other).counts().warehouses()).isZero();
+            assertThat(dashboard.summary(UUID.randomUUID()).counts())
+                    .isEqualTo(new DashboardService.Counts(0, 0, 0, 0, 0, 0));
         } finally {
             for(var table:new String[]{"inventory_balances","warehouses","products","organizations"})
                 jdbc.update("DELETE FROM tradesphere."+table+" WHERE "+(table.equals("organizations")?"id":"organization_id")+" IN (?,?)",org,other);

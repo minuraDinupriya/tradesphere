@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
+import { Pagination } from '../../shared/components/Pagination'
+import { StatusBadge } from '../../shared/components/StatusBadge'
 import { useRemoteData } from '../../shared/hooks/useRemoteData'
 import { useAuth } from '../identity/useAuth'
 import { customerApi } from './customerApi'
@@ -40,11 +42,9 @@ export function CustomerListPage() {
           <thead><tr><th scope="col">Customer</th><th scope="col">Contact</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
           <tbody>{result.data.items.map(customer => <tr key={customer.id}>
             <td><Link className="product-name" to={`/customers/${customer.id}`}>{customer.name}</Link></td><td>{customer.contactName || '—'}</td><td>{customer.email || '—'}</td><td>{customer.phone || '—'}</td>
-            <td><span className={`status-badge ${customer.active ? 'active' : 'inactive'}`}>{customer.active ? 'Active' : 'Inactive'}</span></td>
+            <td><StatusBadge active={customer.active} label={customer.active ? 'Active' : 'Inactive'} /></td>
             <td>{user?.canWriteCustomers ? <Link className="text-link" to={`/customers/${customer.id}/edit`} aria-label={`Edit ${customer.name}`}>Edit</Link> : <Link className="text-link" to={`/customers/${customer.id}`} aria-label={`View ${customer.name}`}>View</Link>}</td>
           </tr>)}</tbody>
-        </table></div><div className="pagination"><span>{result.data.totalElements} results · Page {result.data.page + 1} of {Math.max(1, result.data.totalPages)}</span>
-          <div className="pagination-controls"><button className="button secondary" disabled={filters.page === 0} onClick={() => apply({ ...filters, page: filters.page - 1 })}>Previous</button>
-            <button className="button secondary" disabled={filters.page + 1 >= result.data.totalPages} onClick={() => apply({ ...filters, page: filters.page + 1 })}>Next</button></div></div></div>}
+        </table></div><Pagination page={result.data} onPage={page => apply({ ...filters, page })} /></div>}
   </>
 }

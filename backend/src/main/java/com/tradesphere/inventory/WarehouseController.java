@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import com.tradesphere.api.PageResult;
 import com.tradesphere.identity.OrganizationUser;
 
 @RestController
@@ -34,7 +35,7 @@ public class WarehouseController {
     }
 
     @GetMapping
-    public InventoryPage<Warehouse> list(@AuthenticationPrincipal OrganizationUser user,
+    public PageResult<Warehouse> list(@AuthenticationPrincipal OrganizationUser user,
                                         @RequestParam(defaultValue = "") @Size(max = 100) String q,
                                         @RequestParam(required = false) Boolean active,
                                         @RequestParam(defaultValue = "0") @Min(0) int page,

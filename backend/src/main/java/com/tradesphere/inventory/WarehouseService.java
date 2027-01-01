@@ -1,6 +1,7 @@
 package com.tradesphere.inventory;
 
 import java.util.UUID;
+import com.tradesphere.api.PageResult;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -34,9 +35,10 @@ public class WarehouseService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public InventoryPage<Warehouse> list(UUID organizationId, String q, Boolean active, int page, int size) {
-        return InventoryPage.of(warehouses.list(organizationId, q.strip(), active, page, size),
-                warehouses.count(organizationId, q.strip(), active), page, size);
+    public PageResult<Warehouse> list(UUID organizationId, String q, Boolean active, int page, int size) {
+        var trimmed = q.strip();
+        return PageResult.of(warehouses.list(organizationId, trimmed, active, page, size),
+                warehouses.count(organizationId, trimmed, active), page, size);
     }
 
     static InventoryException notFound() { return new InventoryException(HttpStatus.NOT_FOUND, "Warehouse not found in your organization."); }

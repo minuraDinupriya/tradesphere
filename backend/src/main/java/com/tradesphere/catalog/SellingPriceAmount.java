@@ -5,6 +5,8 @@ import java.math.RoundingMode;
 
 /** Exact LKR amount; never construct monetary values through a binary floating-point number. */
 public record SellingPriceAmount(BigDecimal value) {
+    public static final String PRICE_PATTERN = "[0-9]{1,12}(\\.[0-9]{1,2})?";
+
     public SellingPriceAmount {
         if (value == null || value.signum() < 0 || value.precision() - value.scale() > 12) {
             throw new InvalidSellingPriceException();
@@ -17,7 +19,7 @@ public record SellingPriceAmount(BigDecimal value) {
     }
 
     public static SellingPriceAmount parse(String amount) {
-        if (amount == null || !amount.matches("[0-9]{1,12}(\\.[0-9]{1,2})?")) {
+        if (amount == null || !amount.matches(PRICE_PATTERN)) {
             throw new InvalidSellingPriceException();
         }
         return new SellingPriceAmount(new BigDecimal(amount));

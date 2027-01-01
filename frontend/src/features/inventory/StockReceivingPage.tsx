@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ApiError, errorMessage } from '../../shared/api/http'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
 import { FormField } from '../../shared/components/FormField'
+import { useErrorFocus } from '../../shared/hooks/useErrorFocus'
+import { useIdempotentSubmit } from '../../shared/hooks/useIdempotentSubmit'
+import { useRemoteData } from '../../shared/hooks/useRemoteData'
+import { fieldProps } from '../../shared/utils/formField'
 import { productApi } from '../catalog/productApi'
 import { useAuth } from '../identity/useAuth'
 import { inventoryApi } from './inventoryApi'
 import type { StockReceiptInput } from './inventoryApi'
-import { useRemoteData } from '../../shared/hooks/useRemoteData'
 
 export function StockReceivingPage() {
   const { user, refresh } = useAuth()
@@ -21,24 +23,16 @@ export function StockReceivingPage() {
   const [quantity, setQuantity] = useState('')
   const [reference, setReference] = useState('')
   const [note, setNote] = useState('')
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
-  const [pending, setPending] = useState(false)
-  const [submitted, setSubmitted] = useState<StockReceiptInput | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const errorRef = useRef<HTMLDivElement>(null)
+  const { submitted, pending, error, errors, setErrors, submit } = useIdempotentSubmit<StockReceiptInput>()
+  const errorRef = useErrorFocus(error)
   const load = useCallback(async (signal: AbortSignal) => {
     const [warehouses, products] = await Promise.all([inventoryApi.warehouses({ active: true, size: 100 }, signal), productApi.list({ q: query, category: '', active: 'true', page: 0, size: 20 }, signal)])
     return { warehouses: warehouses.items, products: products.items }
   }, [query])
   const result = useRemoteData(load)
-  useEffect(() => { if (error) errorRef.current?.focus() }, [error])
   if (!user?.canWriteInventory) return <ErrorState message="Inventory write permission is required to receive stock." />
   const locked = pending || submitted !== null
-  function field(name: string, hint = false) {
-    return { id: name, 'aria-invalid': Boolean(errors[name]),
-      'aria-describedby': errors[name] ? `${name}-error` : hint ? `${name}-hint` : undefined }
-  }
+  function field(name: string, hint = false) { return fieldProps(name, errors[name], hint) }
   async function receive(event: FormEvent) {
     event.preventDefault()
     if (pending) return
@@ -47,24 +41,19 @@ export function StockReceivingPage() {
       setErrors({ quantity: 'Enter a positive whole-unit quantity within the supported range.' })
       return
     }
-    const payload: StockReceiptInput = submitted ?? { requestId, warehouseId, productId, quantity: units, reference: reference.trim() || null, note: note.trim() || null }
-    setPending(true)
-    setError(null)
-    setErrors({})
-    setSubmitted(payload)
-    try {
-      const response = await inventoryApi.receive(payload)
-      navigate(`/inventory?warehouseId=${payload.warehouseId}`, { state: { notice: response.replayed ? 'This receipt was already recorded. Stock was not increased again.' : 'Stock received successfully.' } })
-    } catch (failure) {
-      if (failure instanceof ApiError && failure.problem.status === 401) { await refresh(); return }
+    await submit({
+      buildPayload: requestId => ({ requestId, warehouseId, productId, quantity: units, reference: reference.trim() || null, note: note.trim() || null }),
+      send: inventoryApi.receive,
+      onRefreshAuth: refresh,
+      rotateRequestIdOnClientError: true,
+      onSuccess: (response, payload) => {
+        navigate(`/inventory?warehouseId=${payload.warehouseId}`, { state: { notice: response.replayed ? 'This receipt was already recorded. Stock was not increased again.' : 'Stock received successfully.' } })
+      },
       // A later rejection cannot prove that an earlier uncertain attempt did not commit.
       // Retain its original ID/payload until a successful replay resolves that uncertainty.
-      if (submitted) {
-        setError(`${errorMessage(failure)} The earlier receipt may already be saved. Keep this page open and retry the same receipt after resolving the error, or check movement history before recording another delivery.`)
-      } else if (failure instanceof ApiError && failure.problem.status < 500) {
-        setSubmitted(null); setRequestId(crypto.randomUUID()); setErrors(failure.problem.errors ?? {}); setError(errorMessage(failure))
-      } else setError('We could not confirm whether this receipt was saved. Keep this page open and retry the same receipt safely; its details are locked to prevent double-counting. If you leave, check movement history before recording another delivery.')
-    } finally { setPending(false) }
+      retryFailureMessage: detail => `${detail} The earlier receipt may already be saved. Keep this page open and retry the same receipt after resolving the error, or check movement history before recording another delivery.`,
+      uncertainMessage: 'We could not confirm whether this receipt was saved. Keep this page open and retry the same receipt safely; its details are locked to prevent double-counting. If you leave, check movement history before recording another delivery.',
+    })
   }
   return <><Link className="back-link" to="/inventory">← Back to inventory</Link><div className="page-heading"><div><h1>Receive stock</h1><p className="muted">Record a physical delivery of one product into an active warehouse.</p></div></div>
     <form className="product-form" onSubmit={receive}>

@@ -44,6 +44,22 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   return response.status === 204 ? undefined as T : response.json() as Promise<T>
 }
 
+export interface PageResult<T> {
+  items: T[]
+  totalElements: number
+  page: number
+  size: number
+  totalPages: number
+}
+
+export function queryString(values: Record<string, string | number | boolean | undefined>) {
+  const result = new URLSearchParams()
+  Object.entries(values).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') result.set(key, String(value))
+  })
+  return result.toString()
+}
+
 export function errorMessage(error: unknown) {
   return error instanceof ApiError ? error.message : 'Could not reach TradeSphere. Check your connection and try again.'
 }

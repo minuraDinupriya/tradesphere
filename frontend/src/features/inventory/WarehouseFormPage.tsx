@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../../shared/api/http'
 import { ErrorState, LoadingState } from '../../shared/components/Feedback'
 import { FormField } from '../../shared/components/FormField'
+import { useErrorFocus } from '../../shared/hooks/useErrorFocus'
+import { fieldProps } from '../../shared/utils/formField'
 import { useAuth } from '../identity/useAuth'
 import { inventoryApi } from './inventoryApi'
 import type { Warehouse, WarehouseValues } from './inventoryApi'
@@ -14,7 +16,7 @@ export function WarehouseFormPage() {
   const [version, setVersion] = useState(0); const [loading, setLoading] = useState(Boolean(id))
   const [loadError, setLoadError] = useState<string | null>(null); const [saveError, setSaveError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({}); const [pending, setPending] = useState(false)
-  const [attempt, setAttempt] = useState(0); const errorRef = useRef<HTMLDivElement>(null)
+  const [attempt, setAttempt] = useState(0); const errorRef = useErrorFocus(saveError)
   const fill = useCallback((warehouse: Warehouse) => { setValues(warehouse); setVersion(warehouse.version) }, [])
   useEffect(() => {
     if (!id || !user?.canWriteInventory) return
@@ -24,13 +26,12 @@ export function WarehouseFormPage() {
     }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [id, user?.canWriteInventory, attempt, fill])
-  useEffect(() => { if (saveError) errorRef.current?.focus() }, [saveError])
   function reload() { setLoading(true); setLoadError(null); setSaveError(null); setErrors({}); setAttempt(value => value + 1) }
 
   if (!user?.canWriteInventory) return <ErrorState message="Inventory write permission is required to manage warehouses." />
   if (loading) return <LoadingState label="Loading warehouse…" />
   if (loadError) return <ErrorState message={loadError} onRetry={reload} />
-  function field(name: string, key: string) { return { id: name, 'aria-invalid': Boolean(errors[key]), 'aria-describedby': errors[key] ? `${name}-error` : undefined } }
+  function field(name: string, key: string) { return fieldProps(name, errors[key]) }
   async function save(event: FormEvent) {
     event.preventDefault(); if (pending) return
     setPending(true); setErrors({}); setSaveError(null)
